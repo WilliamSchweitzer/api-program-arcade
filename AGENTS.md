@@ -3,6 +3,7 @@
 - Keep browser UI in `frontend/`, HTTP/API and domain logic in `backend/`, SQL migrations in `db/migrations/`, and container build files in `deploy/`.
 - Keep Phase 1 free of game mechanics, player/score tables, authentication, and APISIX.
 - Use TypeScript with strict compiler checks. Keep the landing page responsive and accessible; prefer semantic HTML and reduced-motion support.
+- Keep browser game simulation in pure modules under `frontend/src/game/`; keep Canvas drawing separate from simulation and React UI. Add deterministic unit coverage for game logic.
 - Use idiomatic Go, explicit dependency wiring, Chi middleware, structured `log/slog` logging, and context-aware database calls.
 - Return JSON from API endpoints. Liveness must not depend on PostgreSQL; readiness must ping PostgreSQL and fail with 503 when unavailable.
 - Database changes must be additive Goose migrations. Do not edit an applied migration; create a new one. No secrets or real credentials in tracked files.

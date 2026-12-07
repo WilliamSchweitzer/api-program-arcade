@@ -1,10 +1,11 @@
 # API Program Arcade
 
-Phase 1 foundation for a browser based arcade competition. This repository contains the React/Vite web client, Go API, PostgreSQL schema foundation, and local Docker Compose setup. Game mechanics, authentication, and game data are not part of this phase.
+API Program Arcade is a browser based arcade experience. Casual Mode runs fully in the React/Vite client; the Go API, PostgreSQL schema foundation, and local Docker Compose setup continue to provide health checks and infrastructure only.
 
 ## Architecture
 
 - `frontend/`: React + TypeScript application built by Vite. The Compose frontend container serves the static build with Nginx and proxies `/api` to the backend; Vite handles the standalone local development server.
+- `frontend/src/game/`: Casual Mode simulation, physics, obstacle generation, collision detection, scoring, difficulty, canvas renderer, and React screen integration.
 - `backend/`: Go HTTP API using Chi. It owns health checks and database connectivity.
 - `db/migrations/`: Goose SQL migrations. The initial migration establishes only a schema version baseline; no game tables are created.
 - `deploy/`: Container build files. `compose.yaml` at the root ties local services together.
@@ -58,10 +59,24 @@ Start PostgreSQL separately, set `DATABASE_URL`, then run `cd backend && go run 
 
 ## Checks
 
-- Frontend: `cd frontend && npm ci && npm run build`
+- Frontend: `cd frontend && npm ci && npm test && npm run build`
 - Backend: `cd backend && go test ./...`
 - Compose: `docker compose config` and `docker compose up --build`
 
-## Phase 1 scope
+## Casual Mode
 
-The landing page provides a placeholder for future Casual and Engineer mode selection. It does not contain game mechanics. There is no authentication, player/score schema, or production deployment configuration.
+Start the app with `docker compose up --build` and choose **Casual mode**, or run the frontend locally with `cd frontend && npm ci && npm run dev`. The game runs entirely in the browser and stores no scores.
+
+- Controls: Space, Up arrow, mouse click, or touch to flap. Use **Back to arcade** to return to mode selection.
+- Pass between 401 Unauthorized, 403 Forbidden, 429 Rate Limited, 500 Server Error, and 504 Gateway Timeout obstacle pairs.
+- Gravity pulls the request packet down; each input applies an upward impulse. Hitting an obstacle or the playfield boundary ends the run.
+- Each passed obstacle pair adds one point. As the score rises, obstacles speed up, gaps narrow, and spawn intervals shorten within configured limits.
+
+## Checks
+
+- Frontend tests: `cd frontend && npm test`
+- Frontend build: `cd frontend && npm run build`
+- Backend: `cd backend && go test ./...`
+- Compose configuration: `docker compose config`
+
+Casual Mode is client-side only. There is no authentication, persistent score storage, leaderboard, or Engineer Mode yet.
