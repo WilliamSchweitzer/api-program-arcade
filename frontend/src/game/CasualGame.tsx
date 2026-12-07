@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { applyFlap, startGame, updateGame } from './simulation'
 import { createInitialState, GAME_CONFIG } from './types'
 import { renderGame } from './render'
 import { GameEffects, triggerPassedGateEffects } from './effects'
+import { GameAudio, readAudioPreferences, type AudioPreferences } from './audio'
 
 interface CasualGameProps { onExit: () => void }
 
@@ -14,16 +15,35 @@ export function CasualGame({ onExit }: CasualGameProps) {
   const [status, setStatus] = useState(stateRef.current.status)
   const [score, setScore] = useState(0)
   const [scorePulse, setScorePulse] = useState(0)
+  const [powerUpLabel, setPowerUpLabel] = useState('')
+  const [audioPreferences, setAudioPreferences] = useState<AudioPreferences>(readAudioPreferences)
+  const audioRef = useRef<GameAudio | null>(null)
+  if (!audioRef.current) audioRef.current = new GameAudio(audioPreferences)
+  const audio = audioRef.current
 
-  const syncState = useCallback(() => { setStatus(stateRef.current.status); setScore(stateRef.current.score) }, [])
-  const begin = useCallback(() => { effectsRef.current.reset(); stateRef.current = startGame(stateRef.current); lastTimeRef.current = null; syncState() }, [syncState])
+  const syncState = useCallback(() => {
+    const state = stateRef.current
+    setStatus(state.status); setScore(state.score)
+    setPowerUpLabel(state.shields > 0 ? `SHIELD ×${state.shields}` : state.multiplierRemaining > 0 ? `2× SCORE · ${Math.ceil(state.multiplierRemaining)}s` : '')
+  }, [])
+  const begin = useCallback(() => {
+    const restarting = stateRef.current.status === 'game-over'
+    audio.unlock()
+    if (restarting) audio.play('restart')
+    effectsRef.current.reset()
+    stateRef.current = startGame(stateRef.current)
+    lastTimeRef.current = null
+    syncState()
+  }, [audio, syncState])
   const input = useCallback(() => {
     if (stateRef.current.status === 'ready' || stateRef.current.status === 'game-over') begin()
     else {
+      audio.unlock()
       stateRef.current = applyFlap(stateRef.current)
       effectsRef.current.flap(stateRef.current.player.x, stateRef.current.player.y)
+      audio.play('flap')
     }
-  }, [begin])
+  }, [audio, begin])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -36,12 +56,22 @@ export function CasualGame({ onExit }: CasualGameProps) {
       if (last !== null && stateRef.current.status === 'playing') {
         const previous = stateRef.current
         stateRef.current = updateGame(previous, (now - last) / 1000)
+        const next = stateRef.current
+        if (next.collectedPowerUp) {
+          effectsRef.current.collectedPowerUp(next.player.x, next.player.y, next.collectedPowerUp)
+          audio.play('power-up')
+        }
+        if (next.shields < previous.shields) effectsRef.current.absorbedCollision(next.player.x, next.player.y)
         if (stateRef.current.score !== previous.score) {
           triggerPassedGateEffects(previous, stateRef.current, effectsRef.current)
+          audio.play('gate-score')
           setScorePulse((pulse) => pulse + 1)
           syncState()
         }
-        if (stateRef.current.status !== previous.status) syncState()
+        if (stateRef.current.status !== previous.status || Math.ceil(stateRef.current.multiplierRemaining) !== Math.ceil(previous.multiplierRemaining) || stateRef.current.shields !== previous.shields) {
+          if (stateRef.current.status === 'game-over') audio.play('game-over')
+          syncState()
+        }
       }
       renderGame(canvas, stateRef.current, GAME_CONFIG, effectsRef.current)
       frame = requestAnimationFrame(tick)
@@ -51,19 +81,23 @@ export function CasualGame({ onExit }: CasualGameProps) {
     resize.observe(canvas)
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code === 'Space' || event.code === 'ArrowUp') {
+        if (event.target instanceof HTMLElement && event.target.closest('button, input, select, textarea, [contenteditable="true"]')) return
         event.preventDefault()
         if (event.repeat) return
         input()
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => { cancelAnimationFrame(frame); resize.disconnect(); window.removeEventListener('keydown', onKeyDown); effectsRef.current.reset() }
-  }, [input, syncState])
+    return () => { cancelAnimationFrame(frame); resize.disconnect(); window.removeEventListener('keydown', onKeyDown); effectsRef.current.reset(); void audio.dispose() }
+  }, [audio, input, syncState])
+
+  const toggleAudio = () => setAudioPreferences(audio.setEnabled(!audioPreferences.enabled))
+  const changeVolume = (event: ChangeEvent<HTMLInputElement>) => setAudioPreferences(audio.setVolume(Number(event.currentTarget.value)))
 
   return <section className="game-view" aria-labelledby="game-title">
-    <div className="game-heading"><div><p className="eyebrow">// CASUAL MODE · GATEWAY RUN</p><h1 id="game-title">Packet <span>Flight</span></h1></div><button className="text-button" onClick={onExit}>← Back to arcade</button></div>
+    <div className="game-heading"><div><p className="eyebrow">// CASUAL MODE · GATEWAY RUN</p><h1 id="game-title">Packet <span>Flight</span></h1></div><div className="game-actions"><div className="audio-controls"><button className="audio-toggle" type="button" onClick={toggleAudio} aria-pressed={audioPreferences.enabled} aria-label={audioPreferences.enabled ? 'Mute sound effects' : 'Enable sound effects'}><span aria-hidden="true">{audioPreferences.enabled ? '◖))' : '◖×'}</span><span>SFX {audioPreferences.enabled ? 'ON' : 'OFF'}</span></button><label className="volume-control"><span>VOLUME</span><input aria-label="Sound effect volume" type="range" min="0" max="1" step="0.05" value={audioPreferences.volume} disabled={!audioPreferences.enabled} onChange={changeVolume} /></label></div><button className="text-button" onClick={() => { stateRef.current = createInitialState(); effectsRef.current.reset(); onExit() }}>← Back to arcade</button></div></div>
     <div className="game-frame">
-      <div className="game-hud"><span>REQUEST PACKET <i>● LIVE</i></span><strong>SCORE <b key={scorePulse}>{score.toString().padStart(2, '0')}</b></strong></div>
+      <div className="game-hud"><span>REQUEST PACKET <i>● LIVE</i></span><span className="power-up-status" aria-live="polite">{powerUpLabel}</span><strong>SCORE <b key={scorePulse}>{score.toString().padStart(2, '0')}</b></strong></div>
       <canvas ref={canvasRef} className={`game-canvas ${status === 'playing' ? 'is-playing' : ''}`} aria-label="Casual mode game area: guide the request packet between API response code obstacles" onPointerDown={input} />
       {status !== 'playing' && <div className={`game-overlay ${status === 'ready' ? 'ready-overlay' : 'over-overlay'}`} key={status}>
         <p className="eyebrow">{status === 'ready' ? '// READY TO CONNECT' : '// CONNECTION LOST'}</p>

@@ -42,6 +42,14 @@ export class GameEffects {
     this.burst(x, y, 10, '#f08ad2', 1)
   }
 
+  collectedPowerUp(x: number, y: number, type: 'shield' | 'multiplier'): void {
+    this.burst(x, y, 12, type === 'shield' ? '#68d9ff' : '#ffbe55', 0)
+  }
+
+  absorbedCollision(x: number, y: number): void {
+    this.burst(x, y, 18, '#68d9ff', 0)
+  }
+
   private burst(x: number, y: number, count: number, color: string, direction: number): void {
     for (let i = 0; i < count && this.particles.length < MAX_PARTICLES; i += 1) {
       const phase = (this.sequence++ * 2.399) % (Math.PI * 2)
@@ -69,6 +77,9 @@ export class GameEffects {
 }
 /** Score changes are the simulation's once-only obstacle-passed signal. */
 export function triggerPassedGateEffects(previous: GameState, next: GameState, effects: GameEffects): void {
-  const passedCount = Math.max(0, next.score - previous.score)
+  const newlyScored = next.obstacles.filter((obstacle, index) => obstacle.scored && !previous.obstacles[index]?.scored).length
+  // A gate can leave the active array in the same frame it is scored, so retain
+  // the score transition as a once-only fallback for that removed obstacle.
+  const passedCount = Math.max(newlyScored, next.score > previous.score ? 1 : 0)
   for (let i = 0; i < passedCount; i += 1) effects.passedGate(next.player.x, next.player.y)
 }

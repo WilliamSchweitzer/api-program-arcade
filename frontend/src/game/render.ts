@@ -54,6 +54,25 @@ export function renderGame(canvas: HTMLCanvasElement, state: GameState, config: 
     ctx.font = '7px monospace'; ctx.fillStyle = '#c4bfd0'
     ctx.fillText(obstacle.code.label, obstacle.x + obstacle.width / 2, Math.min(config.height - 8, lowerY + 37), obstacle.width - 8)
   }
+  for (const powerUp of state.powerUps) {
+    const shield = powerUp.type === 'shield'
+    const color = shield ? '#68d9ff' : '#ffbe55'
+    ctx.save()
+    ctx.shadowColor = color; ctx.shadowBlur = 15
+    ctx.fillStyle = '#121a2a'; ctx.strokeStyle = color; ctx.lineWidth = 3
+    ctx.beginPath(); ctx.arc(powerUp.x, powerUp.y, powerUp.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+    ctx.shadowBlur = 0; ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+    if (shield) {
+      ctx.beginPath(); ctx.moveTo(powerUp.x, powerUp.y - 8); ctx.lineTo(powerUp.x + 7, powerUp.y - 5)
+      ctx.lineTo(powerUp.x + 6, powerUp.y + 2); ctx.lineTo(powerUp.x, powerUp.y + 8)
+      ctx.lineTo(powerUp.x - 6, powerUp.y + 2); ctx.lineTo(powerUp.x - 7, powerUp.y - 5)
+      ctx.closePath(); ctx.stroke()
+    } else {
+      ctx.font = 'bold 12px monospace'
+      ctx.fillText('2×', powerUp.x, powerUp.y + 1)
+    }
+    ctx.restore()
+  }
   if (effects) effects.draw(ctx)
   // A short request trail gives the packet a clear direction of travel.
   const bob = Math.sin((effects?.elapsed ?? 0) * 5) * 1.8
@@ -62,6 +81,13 @@ export function renderGame(canvas: HTMLCanvasElement, state: GameState, config: 
   trail.addColorStop(0, '#c8f36a00'); trail.addColorStop(1, '#c8f36a66')
   ctx.fillStyle = trail; ctx.beginPath(); ctx.moveTo(state.player.x - 8, state.player.y + bob - 5); ctx.lineTo(state.player.x - tailLength, state.player.y + bob - 15); ctx.lineTo(state.player.x - tailLength, state.player.y + bob + 15); ctx.lineTo(state.player.x - 8, state.player.y + bob + 5); ctx.fill()
   ctx.save(); ctx.translate(state.player.x, state.player.y + bob)
+  if (state.shields > 0 || state.collisionGraceRemaining > 0) {
+    ctx.strokeStyle = '#68d9ff'; ctx.lineWidth = 3
+    ctx.globalAlpha = state.collisionGraceRemaining > 0 && Math.floor((effects?.elapsed ?? 0) * 18) % 2 === 0 ? .35 : .9
+    ctx.shadowColor = '#68d9ff'; ctx.shadowBlur = 17
+    ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI * 2); ctx.stroke()
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0
+  }
   ctx.rotate(Math.max(-.2, Math.min(.2, state.player.velocityY / 1800)))
   ctx.shadowColor = '#c8f36a'; ctx.shadowBlur = 16 + Math.sin((effects?.elapsed ?? 0) * 6) * 2
   ctx.fillStyle = '#c8f36a'; ctx.strokeStyle = '#f1f0ec'; ctx.lineWidth = 3

@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CasualGame } from './CasualGame'
+import { AUDIO_PREFERENCES_KEY, GameAudio } from './audio'
 import { createInitialState, type GameState } from './types'
 
 vi.mock('./render', () => ({ renderGame: vi.fn() }))
@@ -46,6 +47,7 @@ function advanceUntilGameOver() {
 }
 
 beforeEach(() => {
+  localStorage.clear()
   frames.clear()
   nextFrameId = 0
   now = 0
@@ -66,6 +68,45 @@ afterEach(() => {
 })
 
 describe('CasualGame input and lifecycle', () => {
+  it('exposes keyboard-accessible audio controls and restores saved preferences', () => {
+    const view = render(<CasualGame onExit={() => undefined} />)
+    const toggle = screen.getByRole('button', { name: 'Mute sound effects' })
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+    const slider = screen.getByRole('slider', { name: 'Sound effect volume' }) as HTMLInputElement
+    expect(slider.disabled).toBe(false)
+
+    fireEvent.click(toggle)
+    expect(screen.getByRole('button', { name: 'Enable sound effects' }).getAttribute('aria-pressed')).toBe('false')
+    expect(slider.disabled).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Enable sound effects' }))
+    fireEvent.change(slider, { target: { value: '0.8' } })
+    expect(JSON.parse(localStorage.getItem(AUDIO_PREFERENCES_KEY) ?? '{}')).toEqual({ enabled: true, volume: 0.8 })
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Mute sound effects' }), { code: 'Space' })
+    advanceFrame(0)
+    expect(latestRenderedState().status).toBe('ready')
+
+    view.unmount()
+    render(<CasualGame onExit={() => undefined} />)
+    expect(screen.getByRole('button', { name: 'Mute sound effects' }).getAttribute('aria-pressed')).toBe('true')
+    expect((screen.getByRole('slider', { name: 'Sound effect volume' }) as HTMLInputElement).value).toBe('0.8')
+  })
+
+  it('plays flap, game-over, and restart cues from their corresponding input transitions', () => {
+    const play = vi.spyOn(GameAudio.prototype, 'play')
+    render(<CasualGame onExit={() => undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: /Start run/ }))
+    advanceFrame(0)
+    keyDown('Space')
+    advanceFrame(16)
+    expect(play).toHaveBeenCalledWith('flap')
+    advanceUntilGameOver()
+    expect(play).toHaveBeenCalledWith('game-over')
+    fireEvent.click(screen.getByRole('button', { name: /Restart run/ }))
+    expect(play).toHaveBeenCalledWith('restart')
+    play.mockRestore()
+  })
+
   it('restarts after Game Over repeatedly without creating another animation loop', () => {
     render(<StrictMode><CasualGame onExit={() => undefined} /></StrictMode>)
     expect(frames.size).toBe(1)
