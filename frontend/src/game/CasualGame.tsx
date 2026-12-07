@@ -4,10 +4,11 @@ import { createInitialState, GAME_CONFIG } from './types'
 import { renderGame } from './render'
 import { GameEffects, triggerPassedGateEffects } from './effects'
 import { GameAudio, readAudioPreferences, type AudioPreferences } from './audio'
+import { submitScore, type PlayerSession } from '../leaderboard/api'
 
-interface CasualGameProps { onExit: () => void }
+interface CasualGameProps { onExit: () => void; player: PlayerSession }
 
-export function CasualGame({ onExit }: CasualGameProps) {
+export function CasualGame({ onExit, player }: CasualGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const stateRef = useRef(createInitialState())
   const lastTimeRef = useRef<number | null>(null)
@@ -17,6 +18,9 @@ export function CasualGame({ onExit }: CasualGameProps) {
   const [scorePulse, setScorePulse] = useState(0)
   const [powerUpLabel, setPowerUpLabel] = useState('')
   const [audioPreferences, setAudioPreferences] = useState<AudioPreferences>(readAudioPreferences)
+  const [scoreSubmission, setScoreSubmission] = useState<'idle' | 'pending' | 'saved' | 'failed'>('idle')
+  const submissionIdRef = useRef(crypto.randomUUID())
+  const submittedRef = useRef(false)
   const audioRef = useRef<GameAudio | null>(null)
   if (!audioRef.current) audioRef.current = new GameAudio(audioPreferences)
   const audio = audioRef.current
@@ -33,12 +37,23 @@ export function CasualGame({ onExit }: CasualGameProps) {
   const begin = useCallback(() => {
     const restarting = stateRef.current.status === 'game-over'
     audio.unlock()
+    submissionIdRef.current = crypto.randomUUID()
+    submittedRef.current = false
+    setScoreSubmission('idle')
     if (restarting) audio.play('restart')
     effectsRef.current.reset()
     stateRef.current = startGame(stateRef.current)
     lastTimeRef.current = null
     syncState()
   }, [audio, syncState])
+  const saveFinalScore = useCallback((finalScore: number) => {
+    if (submittedRef.current) return
+    submittedRef.current = true
+    setScoreSubmission('pending')
+    void submitScore(player, 'casual', finalScore, submissionIdRef.current)
+      .then(() => setScoreSubmission('saved'))
+      .catch(() => setScoreSubmission('failed'))
+  }, [player])
   const input = useCallback(() => {
     if (stateRef.current.status === 'ready' || stateRef.current.status === 'game-over') begin()
     else {
@@ -73,7 +88,10 @@ export function CasualGame({ onExit }: CasualGameProps) {
           syncState()
         }
         if (stateRef.current.status !== previous.status || Math.ceil(stateRef.current.multiplierRemaining) !== Math.ceil(previous.multiplierRemaining) || stateRef.current.shields !== previous.shields) {
-          if (stateRef.current.status === 'game-over') audio.play('game-over')
+          if (stateRef.current.status === 'game-over') {
+            audio.play('game-over')
+            saveFinalScore(stateRef.current.score)
+          }
           syncState()
         }
       }
@@ -93,7 +111,7 @@ export function CasualGame({ onExit }: CasualGameProps) {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => { cancelAnimationFrame(frame); resize.disconnect(); window.removeEventListener('keydown', onKeyDown); effectsRef.current.reset(); void audio.dispose() }
-  }, [audio, input, syncState])
+  }, [audio, input, saveFinalScore, syncState])
 
   const toggleAudio = () => setAudioPreferences(audio.setEnabled(!audioPreferences.enabled))
   const changeVolume = (event: ChangeEvent<HTMLInputElement>) => setAudioPreferences(audio.setVolume(Number(event.currentTarget.value)))
@@ -110,6 +128,7 @@ export function CasualGame({ onExit }: CasualGameProps) {
         <button className="primary-button" onClick={begin}>{status === 'ready' ? 'Start run ↗' : 'Restart run ↻'}</button>
       </div>}
     </div>
+    {status === 'game-over' && scoreSubmission !== 'idle' && <p className="game-hint" role="status">{scoreSubmission === 'pending' ? 'SAVING SCORE…' : scoreSubmission === 'saved' ? 'SCORE SAVED TO LEADERBOARD' : 'SCORE COULD NOT BE SAVED · YOUR RUN IS STILL COMPLETE'}</p>}
     <p className="game-hint">SPACE / ↑ · CLICK · TAP <span>PASS THE GATEWAY. KEEP THE REQUEST ALIVE.</span></p>
   </section>
 }

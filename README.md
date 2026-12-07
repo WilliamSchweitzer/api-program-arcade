@@ -1,13 +1,15 @@
 # API Program Arcade
 
-API Program Arcade is a browser based arcade experience. Casual Mode runs fully in the React/Vite client; the Go API, PostgreSQL schema foundation, and local Docker Compose setup continue to provide health checks and infrastructure only.
+API Program Arcade is a browser based arcade experience with two client-side games and persistent leaderboards backed by the Go API and PostgreSQL.
 
 ## Architecture
 
 - `frontend/`: React + TypeScript application built by Vite. The Compose frontend container serves the static build with Nginx and proxies `/api` to the backend; Vite handles the standalone local development server.
 - `frontend/src/game/`: Casual Mode simulation, physics, obstacle generation, collision detection, scoring, difficulty, canvas renderer, and React screen integration.
-- `backend/`: Go HTTP API using Chi. It owns health checks and database connectivity.
-- `db/migrations/`: Goose SQL migrations. The initial migration establishes only a schema version baseline; no game tables are created.
+- `frontend/src/engineer/`: Engineer Mode quiz selection, scoring, and React screen integration.
+- `frontend/src/leaderboard/`: API client, player session handling, and shared leaderboard UI.
+- `backend/`: Go HTTP API using Chi. It owns health checks, anonymous player credentials, score validation, persistence, and leaderboard queries.
+- `db/migrations/`: Additive Goose migrations for the schema baseline and leaderboard tables.
 - `deploy/`: Container build files. `compose.yaml` at the root ties local services together.
 
 The browser calls the API at `/api`. Vite proxies that path during standalone development, and the Nginx container proxies it in Compose. Compose keeps PostgreSQL on the private application network and persists its data in a named volume.
@@ -23,7 +25,7 @@ The browser calls the API at `/api`. Vite proxies that path during standalone de
 1. Copy `.env.example` to `.env` and adjust values if needed. The supplied values are for local development only.
 2. Start the stack: `docker compose up --build`.
 3. Open [http://localhost:5173](http://localhost:5173). Requests under `/api` are proxied to the backend.
-4. Apply the initial database migration in another terminal: `docker compose run --build --rm migrate`.
+4. Apply database migrations in another terminal: `docker compose run --build --rm migrate`.
 
 Stop with `docker compose down`. To also remove the local database volume, use `docker compose down -v` (this deletes local database data).
 
@@ -44,6 +46,8 @@ Migrations are run explicitly, not automatically at API startup. Run `docker com
 | `WEB_PORT` | Host port for the frontend | `5173` |
 | `API_PORT` | Host port for the API | `8080` |
 
+No additional runtime configuration is needed for leaderboards.
+
 Do not use the example credentials outside local development. Do not commit `.env` files.
 
 ## Health endpoints
@@ -53,30 +57,45 @@ Do not use the example credentials outside local development. Do not commit `.en
 
 Try them at `http://localhost:8080/api/health` and `http://localhost:8080/api/health/ready`.
 
+## Player identity and scores
+
+The arcade uses anonymous player profiles. Create one with `POST /api/players` and a JSON body such as `{"displayName":"Ada"}`. The response contains a `playerId`, a trimmed, Unicode-normalized display name, and a random `token` shown only at creation. The browser stores this credential locally. To use the same player on another device, reveal and copy the recovery token from **Recovery options**, then import it on that device. Anyone with the token can submit scores as that player, so keep it private. Duplicate display names are allowed.
+
+Scores require the player's bearer token. For example:
+
+```http
+POST /api/scores
+Authorization: Bearer <player-token>
+Content-Type: application/json
+
+{"gameMode":"casual","score":12,"submissionId":"123e4567-e89b-42d3-a456-426614174001"}
+```
+
+`gameMode` is `casual` or `engineer`; scores must be non-negative integers and are capped at 10,000 for Casual and 2,325 for Engineer (the maximum from ten perfect questions at maximum speed and streak bonuses). `submissionId` is a UUID generated once per run and makes retries idempotent. `GET /api/players/me` verifies an imported credential and returns the player profile without returning the credential. `GET /api/leaderboards/{gameMode}?limit=50` returns each player's best score in that mode, ordered from highest score with earlier achievement as the tie-breaker. The limit defaults to 20 and can range from 1 to 100. Empty leaderboards return an empty `entries` array.
+
+The server validates payloads, score bounds, player credentials, and duplicate run IDs. It cannot verify a browser game simulation: a modified client can submit fabricated scores within the bounds. This MVP is suitable for a friendly arcade, not a prize or adversarial competition. Stronger verification would require server-authoritative game logic or signed run evidence, and authenticated accounts would be needed for managed identity recovery.
+
 ## Development without Compose
 
 Start PostgreSQL separately, set `DATABASE_URL`, then run `cd backend && go run ./cmd/api`. For the frontend, set `VITE_API_TARGET=http://localhost:8080`, then run `cd frontend && npm ci && npm run dev`.
 
-## Checks
-
-- Frontend: `cd frontend && npm ci && npm test && npm run build`
-- Backend: `cd backend && go test ./...`
-- Compose: `docker compose config` and `docker compose up --build`
-
 ## Casual Mode
 
-Start the app with `docker compose up --build` and choose **Casual mode**, or run the frontend locally with `cd frontend && npm ci && npm run dev`. The game runs entirely in the browser and stores no scores.
+Start the app with `docker compose up --build`, create or import a player, and choose **Casual mode**, or run the frontend locally with `cd frontend && npm ci && npm run dev`. Runs are simulated in the browser and submitted to the API when they end.
 
 - Controls: Space, Up arrow, mouse click, or touch to flap. Use **Back to arcade** to return to mode selection.
 - Pass between 401 Unauthorized, 403 Forbidden, 429 Rate Limited, 500 Server Error, and 504 Gateway Timeout obstacle pairs.
 - Gravity pulls the request packet down; each input applies an upward impulse. Hitting an obstacle or the playfield boundary ends the run.
 - Each passed obstacle pair adds one point. As the score rises, obstacles speed up, gaps narrow, and spawn intervals shorten within configured limits.
 
+## Engineer Mode
+
+Engineer Mode presents ten timed technical questions per run. It submits the final score when the results screen appears. The leaderboard page shows separate rankings for Casual and Engineer modes.
+
 ## Checks
 
 - Frontend tests: `cd frontend && npm test`
-- Frontend build: `cd frontend && npm run build`
-- Backend: `cd backend && go test ./...`
+- Frontend production build: `cd frontend && npm run build`
+- Backend tests: `cd backend && go test ./...`
 - Compose configuration: `docker compose config`
-
-Casual Mode is client-side only. There is no authentication, persistent score storage, leaderboard, or Engineer Mode yet.
+- Full local stack: `docker compose up --build`, then apply migrations with `docker compose run --build --rm migrate`

@@ -4,14 +4,15 @@ import { QUESTION_BANK } from './questions'
 import { QUESTIONS_PER_RUN, selectQuestions, shuffleChoices } from './selection'
 import { calculateResults, scoreAnswer } from './scoring'
 import type { Question } from './types'
+import { submitScore, type PlayerSession } from '../leaderboard/api'
 
 export const QUESTION_SECONDS = 20
 type Phase = 'ready' | 'question' | 'feedback' | 'results'
 type ResolvedAnswer = { choiceId: string | null; points: number; correct: boolean }
 
-interface EngineerGameProps { onExit: () => void }
+interface EngineerGameProps { onExit: () => void; player: PlayerSession }
 
-export function EngineerGame({ onExit }: EngineerGameProps) {
+export function EngineerGame({ onExit, player }: EngineerGameProps) {
   const [phase, setPhase] = useState<Phase>('ready')
   const [run, setRun] = useState<Question[]>([])
   const [index, setIndex] = useState(0)
@@ -21,6 +22,7 @@ export function EngineerGame({ onExit }: EngineerGameProps) {
   const [bestStreak, setBestStreak] = useState(0)
   const [remaining, setRemaining] = useState(QUESTION_SECONDS)
   const [answer, setAnswer] = useState<ResolvedAnswer | null>(null)
+  const [scoreSubmission, setScoreSubmission] = useState<'idle' | 'pending' | 'saved' | 'failed'>('idle')
   const [audioEnabled] = useState(() => readAudioPreferences().enabled)
   const audioRef = useRef<GameAudio | null>(null)
   if (!audioRef.current) audioRef.current = new GameAudio(readAudioPreferences())
@@ -28,6 +30,8 @@ export function EngineerGame({ onExit }: EngineerGameProps) {
   const answeredRef = useRef(false)
   const deadlineRef = useRef(0)
   const remainingRef = useRef(QUESTION_SECONDS)
+  const submissionIdRef = useRef(crypto.randomUUID())
+  const submittedRef = useRef(false)
   const question = run[index]
 
   useEffect(() => () => { void audio.dispose() }, [audio])
@@ -37,6 +41,9 @@ export function EngineerGame({ onExit }: EngineerGameProps) {
     setRun(selected.map(item => shuffleChoices(item)))
     setIndex(0); setScore(0); setCorrectCount(0); setStreak(0); setBestStreak(0)
     setAnswer(null); setRemaining(QUESTION_SECONDS); remainingRef.current = QUESTION_SECONDS; answeredRef.current = false
+    submissionIdRef.current = crypto.randomUUID()
+    submittedRef.current = false
+    setScoreSubmission('idle')
     audio.unlock()
     setPhase('question')
   }, [audio])
@@ -78,6 +85,13 @@ export function EngineerGame({ onExit }: EngineerGameProps) {
     if (phase !== 'feedback' || !answer) return
     if (index + 1 >= run.length) {
       setPhase('results'); audio.play('power-up')
+      if (!submittedRef.current) {
+        submittedRef.current = true
+        setScoreSubmission('pending')
+        void submitScore(player, 'engineer', score, submissionIdRef.current)
+          .then(() => setScoreSubmission('saved'))
+          .catch(() => setScoreSubmission('failed'))
+      }
     } else {
       setIndex(value => value + 1); setAnswer(null); answeredRef.current = false
       setRemaining(QUESTION_SECONDS); remainingRef.current = QUESTION_SECONDS; setPhase('question')
@@ -100,7 +114,7 @@ export function EngineerGame({ onExit }: EngineerGameProps) {
       })}</div>
       {phase === 'feedback' && answer && <div className={`answer-feedback ${answer.correct ? 'feedback-correct' : 'feedback-missed'}`} role="status"><div><strong>{answer.choiceId === null ? 'Time’s up' : answer.correct ? 'Correct!' : 'Not quite.'}</strong><span>{answer.correct ? ` +${answer.points} points` : answer.choiceId === null ? ' No points this time.' : ' 0 points'}</span></div><p>{question.explanation}</p><button className="primary-button continue-button" onClick={continueRun}>{index + 1 === run.length ? 'View results' : 'Continue'} <span aria-hidden="true">→</span></button></div>}
     </div>}
-    {phase === 'results' && <div className="engineer-panel results-panel"><p className="engineer-kicker">CHALLENGE COMPLETE</p><h2>Run <span>complete.</span></h2><div className="final-score"><strong>{score}</strong><span>POINTS</span></div><div className="results-grid"><div><strong>{correctCount}<small> / {QUESTIONS_PER_RUN}</small></strong><span>CORRECT</span></div><div><strong>{calculateResults(correctCount, bestStreak).accuracy}<small>%</small></strong><span>ACCURACY</span></div><div><strong>{bestStreak}</strong><span>BEST STREAK</span></div></div><div className="result-actions"><button className="primary-button" onClick={start}>Play again <span aria-hidden="true">↻</span></button><button className="text-button" onClick={onExit}>Return to arcade</button></div></div>}
-    {phase !== 'ready' && <p className="engineer-footnote">LOCAL RUN · NO ACCOUNT REQUIRED{audioEnabled ? ' · SFX ENABLED' : ' · SFX MUTED'}</p>}
+    {phase === 'results' && <div className="engineer-panel results-panel"><p className="engineer-kicker">CHALLENGE COMPLETE</p><h2>Run <span>complete.</span></h2><div className="final-score"><strong>{score}</strong><span>POINTS</span></div><p role="status" className="engineer-kicker">{scoreSubmission === 'pending' ? 'SAVING SCORE…' : scoreSubmission === 'saved' ? 'SCORE SAVED TO LEADERBOARD' : scoreSubmission === 'failed' ? 'SCORE COULD NOT BE SAVED · YOUR RUN IS STILL COMPLETE' : ''}</p><div className="results-grid"><div><strong>{correctCount}<small> / {QUESTIONS_PER_RUN}</small></strong><span>CORRECT</span></div><div><strong>{calculateResults(correctCount, bestStreak).accuracy}<small>%</small></strong><span>ACCURACY</span></div><div><strong>{bestStreak}</strong><span>BEST STREAK</span></div></div><div className="result-actions"><button className="primary-button" onClick={start}>Play again <span aria-hidden="true">↻</span></button><button className="text-button" onClick={onExit}>Return to arcade</button></div></div>}
+    {phase !== 'ready' && <p className="engineer-footnote">PLAYER: {player.displayName}{audioEnabled ? ' · SFX ENABLED' : ' · SFX MUTED'}</p>}
   </section>
 }

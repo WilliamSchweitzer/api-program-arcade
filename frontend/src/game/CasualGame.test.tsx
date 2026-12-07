@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CasualGame } from './CasualGame'
 import { AUDIO_PREFERENCES_KEY, GameAudio } from './audio'
 import { createInitialState, type GameState } from './types'
+import { submitScore } from '../leaderboard/api'
+
+vi.mock('../leaderboard/api', () => ({ submitScore: vi.fn(() => Promise.resolve()) }))
+const player = { playerId: 'player-1', displayName: 'Player One', token: 'test-token' }
 
 vi.mock('./render', () => ({ renderGame: vi.fn() }))
 import { renderGame } from './render'
@@ -52,6 +56,7 @@ beforeEach(() => {
   nextFrameId = 0
   now = 0
   vi.mocked(renderGame).mockClear()
+  vi.mocked(submitScore).mockClear()
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
     const id = ++nextFrameId
     frames.set(id, callback)
@@ -69,7 +74,7 @@ afterEach(() => {
 
 describe('CasualGame input and lifecycle', () => {
   it('exposes keyboard-accessible audio controls and restores saved preferences', () => {
-    const view = render(<CasualGame onExit={() => undefined} />)
+    const view = render(<CasualGame player={player} onExit={() => undefined} />)
     const toggle = screen.getByRole('button', { name: 'Mute sound effects' })
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
     const slider = screen.getByRole('slider', { name: 'Sound effect volume' }) as HTMLInputElement
@@ -87,14 +92,14 @@ describe('CasualGame input and lifecycle', () => {
     expect(latestRenderedState().status).toBe('ready')
 
     view.unmount()
-    render(<CasualGame onExit={() => undefined} />)
+    render(<CasualGame player={player} onExit={() => undefined} />)
     expect(screen.getByRole('button', { name: 'Mute sound effects' }).getAttribute('aria-pressed')).toBe('true')
     expect((screen.getByRole('slider', { name: 'Sound effect volume' }) as HTMLInputElement).value).toBe('0.8')
   })
 
   it('plays flap, game-over, and restart cues from their corresponding input transitions', () => {
     const play = vi.spyOn(GameAudio.prototype, 'play')
-    render(<CasualGame onExit={() => undefined} />)
+    render(<CasualGame player={player} onExit={() => undefined} />)
     fireEvent.click(screen.getByRole('button', { name: /Start run/ }))
     advanceFrame(0)
     keyDown('Space')
@@ -108,7 +113,7 @@ describe('CasualGame input and lifecycle', () => {
   })
 
   it('restarts after Game Over repeatedly without creating another animation loop', () => {
-    render(<StrictMode><CasualGame onExit={() => undefined} /></StrictMode>)
+    render(<StrictMode><CasualGame player={player} onExit={() => undefined} /></StrictMode>)
     expect(frames.size).toBe(1)
 
     fireEvent.click(screen.getByRole('button', { name: /Start run/ }))
@@ -134,7 +139,7 @@ describe('CasualGame input and lifecycle', () => {
   })
 
   it('ignores repeated Space keydowns but accepts distinct presses and prevents scrolling', () => {
-    render(<StrictMode><CasualGame onExit={() => undefined} /></StrictMode>)
+    render(<StrictMode><CasualGame player={player} onExit={() => undefined} /></StrictMode>)
     expect(keyDown('Space').defaultPrevented).toBe(true)
     expect(keyDown('Space', true).defaultPrevented).toBe(true)
     advanceFrame(0)
@@ -154,7 +159,7 @@ describe('CasualGame input and lifecycle', () => {
   })
 
   it('continues to accept mouse and touch pointer input', () => {
-    render(<StrictMode><CasualGame onExit={() => undefined} /></StrictMode>)
+    render(<StrictMode><CasualGame player={player} onExit={() => undefined} /></StrictMode>)
     const canvas = screen.getByLabelText(/guide the request packet/i)
     fireEvent.pointerDown(canvas, { pointerType: 'mouse' })
     advanceFrame(0)
@@ -162,5 +167,20 @@ describe('CasualGame input and lifecycle', () => {
     fireEvent.pointerDown(canvas, { pointerType: 'touch' })
     advanceFrame(16)
     expect(latestRenderedState().player.velocityY).toBeLessThan(0)
+  })
+
+  it('submits each completed run once and starts a fresh submission for a restart', async () => {
+    render(<CasualGame player={player} onExit={() => undefined} />)
+    fireEvent.click(screen.getByRole('button', { name: /Start run/ }))
+    advanceFrame(0)
+    advanceUntilGameOver()
+    expect(submitScore).toHaveBeenCalledTimes(1)
+    expect(submitScore).toHaveBeenCalledWith(player, 'casual', expect.any(Number), expect.any(String))
+    expect(await screen.findByText('SCORE SAVED TO LEADERBOARD')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Restart run/ }))
+    advanceFrame(now + 16)
+    advanceUntilGameOver()
+    expect(submitScore).toHaveBeenCalledTimes(2)
   })
 })

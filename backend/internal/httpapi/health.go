@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/example/api-program-arcade/backend/internal/score"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
@@ -22,12 +23,27 @@ type statusResponse struct {
 }
 
 func New(db databasePinger, logger *slog.Logger) http.Handler {
+	var repo score.Repository
+	if scoreDB, ok := db.(score.DB); ok {
+		repo = score.NewPostgres(scoreDB)
+	}
+	return NewWithRepository(db, repo, logger)
+}
+
+func NewWithRepository(db databasePinger, repo score.Repository, logger *slog.Logger) http.Handler {
 	h := HealthHandler{db: db, logger: logger}
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID, middleware.RealIP, middleware.Recoverer)
 	r.Use(requestLogger(logger))
 	r.Get("/api/health", h.live)
 	r.Get("/api/health/ready", h.ready)
+	if repo != nil {
+		scores := scoreHandler{repo: repo}
+		r.Post("/api/players", scores.createPlayer)
+		r.Get("/api/players/me", scores.currentPlayer)
+		r.Post("/api/scores", scores.submit)
+		r.Get("/api/leaderboards/{gameMode}", scores.leaderboard)
+	}
 	return r
 }
 
