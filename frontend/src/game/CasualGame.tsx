@@ -38,7 +38,11 @@ export function CasualGame({ onExit }: CasualGameProps) {
     const resize = new ResizeObserver(() => renderGame(canvas, stateRef.current, GAME_CONFIG))
     resize.observe(canvas)
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code === 'Space' || event.code === 'ArrowUp') { event.preventDefault(); input() }
+      if (event.code === 'Space' || event.code === 'ArrowUp') {
+        event.preventDefault()
+        if (event.repeat) return
+        input()
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => { cancelAnimationFrame(frame); resize.disconnect(); window.removeEventListener('keydown', onKeyDown) }

@@ -1,11 +1,11 @@
 import { hasCollision } from './collision'
-import { difficultyForScore, GAME_CONFIG, type GameConfig, type GameState } from './types'
+import { createInitialState, difficultyForScore, GAME_CONFIG, type GameConfig, type GameState } from './types'
 import { createObstacle, moveObstacles, type RandomSource } from './obstacles'
 import { flap, updatePlayer } from './physics'
 
-export function startGame(state: GameState): GameState {
+export function startGame(state: GameState, config: GameConfig = GAME_CONFIG): GameState {
   if (state.status !== 'ready' && state.status !== 'game-over') return state
-  return { ...state, status: 'playing', player: { ...state.player, velocityY: 0 }, obstacles: [], score: 0, elapsedSinceSpawn: 0 }
+  return { ...createInitialState(config), status: 'playing' }
 }
 
 export function applyFlap(state: GameState, config = GAME_CONFIG): GameState {

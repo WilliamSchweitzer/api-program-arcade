@@ -72,7 +72,33 @@ describe('game state transitions', () => {
     expect(playing.status).toBe('playing')
     expect(applyFlap(playing).player.velocityY).toBe(GAME_CONFIG.flapImpulse)
     const atEdge = { ...playing, player: { ...playing.player, y: 10 } }
-    expect(updateGame(atEdge, 0.01).status).toBe('game-over')
-    expect(startGame(updateGame(atEdge, 0.01)).status).toBe('playing')
+    const over = updateGame(atEdge, 0.01)
+    expect(over.status).toBe('game-over')
+    expect(startGame(over).status).toBe('playing')
+  })
+
+  it('resets the full run state after Game Over, including player position and difficulty', () => {
+    const over = {
+      ...createInitialState(), status: 'game-over' as const, score: 12, elapsedSinceSpawn: 1.2,
+      player: { x: 300, y: GAME_CONFIG.height - 4, velocityY: 900, radius: GAME_CONFIG.playerRadius },
+      obstacles: [createObstacle(GAME_CONFIG, () => 0)],
+    }
+    const restarted = startGame(over)
+    expect(restarted).toEqual({ ...createInitialState(), status: 'playing' })
+    expect(difficultyForScore(restarted.score)).toEqual(difficultyForScore(0))
+  })
+
+  it('supports repeated consecutive resets from successive Game Over states', () => {
+    let state = createInitialState()
+    for (let run = 0; run < 3; run += 1) {
+      state = startGame({ ...state, status: run === 0 ? 'ready' : 'game-over', score: run + 3,
+        player: { ...state.player, x: 500, y: GAME_CONFIG.height, velocityY: 700 },
+        obstacles: [createObstacle(GAME_CONFIG, () => 0)], elapsedSinceSpawn: 1 })
+      expect(state.status).toBe('playing')
+      expect(state.player).toEqual(createInitialState().player)
+      expect(state.obstacles).toEqual([])
+      expect(state.score).toBe(0)
+      expect(state.elapsedSinceSpawn).toBe(0)
+    }
   })
 })
