@@ -12,7 +12,7 @@ API Program Arcade is a browser based arcade experience with two client-side gam
 - `db/migrations/`: Additive Goose migrations for the schema baseline and leaderboard tables.
 - `deploy/`: Container build files. `compose.yaml` at the root ties local services together.
 
-The browser calls the API at `/api`. Vite proxies that path during standalone development, and the Nginx container proxies it in Compose. Compose keeps PostgreSQL on the private application network and persists its data in a named volume.
+The browser calls the API at `/api`. Vite proxies that path during standalone development, and the Nginx container proxies it in Compose. Compose keeps PostgreSQL and the API on the private application network and persists database files in a named volume. Compose publishes only the frontend, bound to loopback by default; a host-level HTTPS reverse proxy can forward to it.
 
 ## Prerequisites
 
@@ -22,7 +22,7 @@ The browser calls the API at `/api`. Vite proxies that path during standalone de
 
 ## Local setup
 
-1. Copy `.env.example` to `.env` and adjust values if needed. The supplied values are for local development only.
+1. Copy `.env.example` to `.env`. These credentials are local-only; use unique production credentials before deployment.
 2. Start the stack: `docker compose up --build`.
 3. Open [http://localhost:5173](http://localhost:5173). Requests under `/api` are proxied to the backend.
 4. Apply database migrations in another terminal: `docker compose run --build --rm migrate`.
@@ -31,31 +31,36 @@ Stop with `docker compose down`. To also remove the local database volume, use `
 
 ### Migrations
 
-Migrations are run explicitly, not automatically at API startup. Run `docker compose run --build --rm migrate` after starting the database and whenever new migrations are added. The `migrate` service uses the same environment values and waits for database health. To run Goose on the host, install Goose and run `goose -dir db/migrations postgres "$DATABASE_URL" up` with `DATABASE_URL` set.
+Migrations are run explicitly, not automatically at API startup. Run `docker compose run --build --rm migrate` after starting the database and whenever new migrations are added. The `migrate` service uses `MIGRATION_DATABASE_URL` and waits for database health. Back up production data before migrations and verify migration success before rolling out the API. To run Goose on the host, install Goose and use the migration connection string.
+
+The PostgreSQL container initializes a separate `APP_DB_USER` with table read/insert permissions for the API; the migration user owns the database schema. `deploy/init-db.sh` runs only when PostgreSQL initializes an empty data directory. If upgrading an existing volume, provision the runtime role and grants manually before changing `DATABASE_URL`; do not delete the volume to rerun initialization.
 
 ### Environment variables
 
 | Variable | Purpose | Local default |
 | --- | --- | --- |
 | `POSTGRES_DB` | Database name | `arcade` |
-| `POSTGRES_USER` | Database user | `arcade` |
-| `POSTGRES_PASSWORD` | Local database password | `local-dev-only` |
-| `DATABASE_URL` | Backend/Goose PostgreSQL connection string | Compose-generated from the values above |
+| `MIGRATION_DB_USER` | Database owner and migration user | `arcade_admin` |
+| `MIGRATION_DB_PASSWORD` | Local migration-user password | `local_admin_dev_only` |
+| `APP_DB_USER` | Restricted runtime API database user | `arcade_app` |
+| `APP_DB_PASSWORD` | Local runtime-user password | `local_app_dev_only` |
+| `DATABASE_URL` | Runtime API PostgreSQL connection string | `.env.example` local value |
+| `MIGRATION_DATABASE_URL` | Goose migration connection string | `.env.example` local value |
 | `API_ADDR` | Backend listen address | `:8080` |
 | `VITE_API_TARGET` | Vite development proxy target | `http://backend:8080` |
+| `WEB_BIND_ADDRESS` | Host interface for the frontend port | `127.0.0.1` |
 | `WEB_PORT` | Host port for the frontend | `5173` |
-| `API_PORT` | Host port for the API | `8080` |
 
 No additional runtime configuration is needed for leaderboards.
 
-Do not use the example credentials outside local development. Do not commit `.env` files.
+The Compose file requires these values rather than falling back to known credentials. Do not use the example credentials outside local development. Do not commit `.env` files. For production, bind the frontend to loopback and terminate HTTPS at a host reverse proxy; do not expose the frontend port or backend port directly to the public internet. Configure the TLS proxy to overwrite `X-Real-IP` with the client address; the Nginx frontend forwards that value to the API rate limiter. Preserve this trust boundary by keeping the frontend listener private.
 
 ## Health endpoints
 
 - `GET /api/health` returns `{"status":"ok"}` while the API process is serving requests.
 - `GET /api/health/ready` returns `{"status":"ready"}` when PostgreSQL responds to a ping, or HTTP 503 when it cannot.
 
-Try them at `http://localhost:8080/api/health` and `http://localhost:8080/api/health/ready`.
+Try them through the local frontend proxy at `http://localhost:5173/api/health` and `http://localhost:5173/api/health/ready`. When running the Go API outside Compose, its default direct health URLs remain on port 8080.
 
 ## Player identity and scores
 

@@ -7,7 +7,9 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestLiveEndpoint(t *testing.T) {
@@ -24,6 +26,45 @@ func TestLiveEndpoint(t *testing.T) {
 	}
 	if body.Status != "ok" {
 		t.Fatalf("status body = %q, want ok", body.Status)
+	}
+	if got := w.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+	if got := w.Header().Get("X-Frame-Options"); got != "DENY" {
+		t.Fatalf("X-Frame-Options = %q, want DENY", got)
+	}
+	if got := w.Header().Get("Content-Security-Policy"); !strings.Contains(got, "default-src 'self'") {
+		t.Fatalf("Content-Security-Policy = %q, want restrictive same-origin policy", got)
+	}
+}
+
+func TestIPRateLimiterEnforcesWindowAndResets(t *testing.T) {
+	limiter := newIPRateLimiter(2, time.Minute)
+	start := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	if !limiter.allow("192.0.2.1", start) || !limiter.allow("192.0.2.1", start.Add(time.Second)) {
+		t.Fatal("first two requests should be allowed")
+	}
+	if limiter.allow("192.0.2.1", start.Add(2*time.Second)) {
+		t.Fatal("third request in the window should be rejected")
+	}
+	if !limiter.allow("192.0.2.1", start.Add(time.Minute)) {
+		t.Fatal("request at next window should be allowed")
+	}
+	if !limiter.allow("192.0.2.2", start.Add(time.Second)) {
+		t.Fatal("limit should be isolated by client IP")
+	}
+}
+
+func TestClientIPUsesValidatedProxyAddress(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "10.0.0.2:1234"
+	r.Header.Set("X-Real-IP", "198.51.100.7")
+	if got := clientIP(r); got != "198.51.100.7" {
+		t.Fatalf("clientIP = %q, want trusted proxy address", got)
+	}
+	r.Header.Set("X-Real-IP", "not-an-ip")
+	if got := clientIP(r); got != "10.0.0.2" {
+		t.Fatalf("clientIP fallback = %q, want socket address", got)
 	}
 }
 

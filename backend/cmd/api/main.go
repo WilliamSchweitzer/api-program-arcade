@@ -33,7 +33,14 @@ func main() {
 	}
 	defer pool.Close()
 
-	server := &http.Server{Addr: cfg.APIAddr, Handler: httpapi.New(pool, logger), ReadHeaderTimeout: 5 * time.Second}
+	server := &http.Server{
+		Addr:              cfg.APIAddr,
+		Handler:           httpapi.New(pool, logger),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
 	serverErr := make(chan error, 1)
 	go func() { logger.Info("API server listening", "addr", cfg.APIAddr); serverErr <- server.ListenAndServe() }()
 
