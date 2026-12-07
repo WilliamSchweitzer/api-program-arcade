@@ -15,3 +15,68 @@ button{font:inherit}.mode-card{font-family:inherit;color:inherit;text-align:left
 .game-actions,.audio-controls{display:flex;align-items:center;gap:12px}.audio-controls{border:1px solid #303545;background:#111520;padding:7px 9px}.audio-toggle{display:inline-flex;align-items:center;gap:7px;border:0;background:transparent;color:#d5d4dc;font:9px 'DM Mono',monospace;letter-spacing:.06em;cursor:pointer;white-space:nowrap}.audio-toggle>span:first-child{font-size:15px;color:var(--lime)}.audio-toggle[aria-pressed="false"]>span:first-child{color:#888b99}.audio-toggle:hover,.audio-toggle:focus-visible{color:var(--lime);outline:2px solid var(--lime);outline-offset:3px}.volume-control{display:flex;align-items:center;gap:7px;color:#858897;font:8px 'DM Mono',monospace;letter-spacing:.06em}.volume-control input{width:78px;accent-color:var(--lime);cursor:pointer}.volume-control input:disabled{cursor:not-allowed;opacity:.45}.volume-control input:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
 @media(max-width:680px){.game-actions{align-items:flex-end;flex-direction:column;gap:7px}.audio-controls{gap:7px;padding:6px}.volume-control input{width:56px}}
 @keyframes overlay-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}@keyframes gameplay-enter{from{filter:brightness(.82)}to{filter:brightness(1)}}@keyframes game-over-enter{from{opacity:0;transform:scale(.985);filter:blur(2px)}to{opacity:1;transform:scale(1);filter:blur(0)}}@keyframes score-pop{0%{transform:scale(.8);text-shadow:0 0 0 transparent}55%{transform:scale(1.28);text-shadow:0 0 14px #c8f36a99}100%{transform:scale(1);text-shadow:0 0 0 transparent}}@keyframes restart-emphasis{0%{box-shadow:0 0 0 0 #c8f36a00}45%{box-shadow:0 0 0 5px #c8f36a33}100%{box-shadow:0 0 0 0 #c8f36a00}}
+
+/* Keep the playfield prominent while allowing short desktop viewports to breathe. */
+.game-view{padding-block:clamp(20px,4vh,42px) clamp(22px,4vh,46px)}
+.game-heading{gap:24px}
+.game-frame{width:min(100%,calc((100dvh - 285px)*1.538));max-width:1120px}
+.game-hud{display:grid;grid-template-columns:1fr minmax(150px,1.2fr) auto;gap:16px;height:auto;min-height:52px;padding:8px 20px}
+.game-hud>strong{font-size:10px;white-space:nowrap}
+.game-hud b{font-size:19px}
+.power-up-status{min-width:0;padding:5px 10px;border:1px solid #68d9ff44;border-radius:3px;background:#68d9ff0b;font-size:9px;line-height:1.35;white-space:normal}
+.power-up-status:empty{padding:0;border-color:transparent;background:transparent}
+.game-overlay{inset:52px 0 0}
+.game-hint{max-width:1120px}
+.game-heading :is(.text-button,.audio-toggle,.volume-control input),.primary-button,.mode-card.casual{min-height:44px}
+.mode-card.casual:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.text-button:focus-visible,.audio-toggle:focus-visible,.volume-control input:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+
+@media(max-width:900px){
+  .game-frame{width:100%}
+}
+@media(max-width:680px){
+  .game-view{padding:22px 0 24px}
+  .game-heading{align-items:flex-start}
+  .game-actions{flex-shrink:0}
+  .game-frame{width:100%}
+  .game-hud{grid-template-columns:1fr auto;gap:3px 8px;padding:7px 10px;min-height:55px;font-size:8px}
+  .game-hud>span:first-child{grid-column:1;grid-row:1}
+  .game-hud>strong{grid-column:2;grid-row:1 / span 2;align-self:center}
+  .game-hud b{font-size:18px}
+  .power-up-status{grid-column:1;grid-row:2;justify-self:start;text-align:left;padding:2px 6px;font-size:8px}
+  .game-overlay{inset:55px 0 0}
+  .game-hint{align-items:flex-start;flex-direction:column;gap:3px}
+  .game-hint span{text-align:left}
+}
+@media(max-width:380px){
+  .arcade-shell{padding-inline:16px}
+  .game-heading{gap:7px}
+  .game-heading h1{font-size:29px}
+  .game-heading .eyebrow{font-size:8px}
+  .game-actions{gap:5px}
+  .audio-controls{gap:5px;padding:5px}
+  .audio-toggle{gap:4px;font-size:8px}
+  .volume-control{gap:4px;font-size:7px}
+  .volume-control input{width:48px}
+  .text-button{font-size:10px;padding:7px}
+  .game-hud{letter-spacing:.04em}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .topbar{height:52px}
+  .game-view{padding-block:8px 12px;min-height:0}
+  .game-heading{margin-bottom:7px;align-items:center}
+  .game-heading .eyebrow{margin-bottom:2px;font-size:8px}
+  .game-heading h1{font-size:26px}
+  .game-actions{flex-direction:row;align-items:center;gap:7px}
+  .audio-controls{padding:4px 6px}
+  .volume-control input{width:54px}
+  .text-button{padding:6px 9px;font-size:10px}
+  .game-frame{width:min(100%,calc((100dvh - 130px)*1.538))}
+  .game-hud{min-height:36px;padding:4px 10px}
+  .game-overlay{inset:36px 0 0;padding:8px}
+  .game-overlay .eyebrow{margin-bottom:4px}
+  .game-overlay h2{font-size:clamp(19px,5vh,28px);margin-bottom:4px}
+  .game-overlay>p:not(.eyebrow){font-size:11px;margin-bottom:8px}
+  .primary-button{padding:8px 14px}
+  .game-hint{display:none}
+}

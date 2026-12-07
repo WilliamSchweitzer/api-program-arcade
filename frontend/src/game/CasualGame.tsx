@@ -24,7 +24,11 @@ export function CasualGame({ onExit }: CasualGameProps) {
   const syncState = useCallback(() => {
     const state = stateRef.current
     setStatus(state.status); setScore(state.score)
-    setPowerUpLabel(state.shields > 0 ? `SHIELD ×${state.shields}` : state.multiplierRemaining > 0 ? `2× SCORE · ${Math.ceil(state.multiplierRemaining)}s` : '')
+    const activePowerUps = [
+      ...(state.shields > 0 ? [`SHIELD ×${state.shields}`] : []),
+      ...(state.multiplierRemaining > 0 ? [`2× · ${Math.ceil(state.multiplierRemaining)}s`] : []),
+    ]
+    setPowerUpLabel(activePowerUps.join(' · '))
   }, [])
   const begin = useCallback(() => {
     const restarting = stateRef.current.status === 'game-over'
@@ -102,7 +106,7 @@ export function CasualGame({ onExit }: CasualGameProps) {
       {status !== 'playing' && <div className={`game-overlay ${status === 'ready' ? 'ready-overlay' : 'over-overlay'}`} key={status}>
         <p className="eyebrow">{status === 'ready' ? '// READY TO CONNECT' : '// CONNECTION LOST'}</p>
         <h2>{status === 'ready' ? 'Keep the request moving.' : 'Run complete.'}</h2>
-        <p>{status === 'ready' ? 'Tap, click, or press Space / ↑ to flap through the response codes.' : `You passed ${score} ${score === 1 ? 'gateway' : 'gateways'}. Ready for another run?`}</p>
+        <p>{status === 'ready' ? 'Tap, click, or press Space / ↑ to flap through the response codes.' : `Final score: ${score} · ${score} ${score === 1 ? 'gateway' : 'gateways'} passed.`}</p>
         <button className="primary-button" onClick={begin}>{status === 'ready' ? 'Start run ↗' : 'Restart run ↻'}</button>
       </div>}
     </div>
