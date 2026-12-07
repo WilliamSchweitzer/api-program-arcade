@@ -1,0 +1,51 @@
+function App() {
+  return (
+    <main className="arcade-shell">
+      <div className="scanlines" aria-hidden="true" />
+      <header className="topbar">
+        <a className="brand" href="#home" aria-label="API Program Arcade home">
+          <span className="brand-mark" aria-hidden="true">A<span>/</span></span>
+          <span>API<span className="brand-light"> PROGRAM</span><br />ARCADE</span>
+        </a>
+        <span className="season-tag"><i /> HOLIDAY BUILD · 01</span>
+      </header>
+
+      <section className="hero" id="home" aria-labelledby="hero-title">
+        <div className="hero-copy">
+          <p className="eyebrow"><span>✳</span> THE NETWORK IS WARMING UP</p>
+          <h1 id="hero-title">API Program<br /><span>Arcade</span></h1>
+          <p className="intro">A little friendly competition is<br className="desktop-break" /> making its way through the pipeline.</p>
+          <div className="launch-note"><span className="pulse" /> <span>INSERT COIN</span><b>—</b> THE GAMES ARE LOADING</div>
+        </div>
+
+        <div className="cabinet" aria-label="Arcade cabinet preview">
+          <div className="cabinet-top"><span>GATEWAY 01</span><span className="live"><i /> ONLINE</span></div>
+          <div className="screen">
+            <div className="screen-grid" />
+            <div className="orbit orbit-one" /><div className="orbit orbit-two" />
+            <div className="signal signal-a">GET / HOLIDAY</div>
+            <div className="signal signal-b">200 OK ✦</div>
+            <div className="pixel-star">✦</div>
+            <div className="portal"><span>API</span></div>
+            <div className="screen-caption">GOOD THINGS<br />ARE IN THE<br /><strong>QUEUE<span>_</span></strong></div>
+            <div className="screen-footer"><span>LATENCY: LOW</span><span>● ● ●</span></div>
+          </div>
+          <div className="cabinet-controls"><div className="dpad"><span>＋</span></div><div className="control-label">PLAYER 01 <span>READY</span></div><div className="buttons"><i /><i /></div></div>
+          <div className="cabinet-base"><span>PRESS START TO CONNECT</span><span>★ ★ ★</span></div>
+        </div>
+      </section>
+
+      <section className="modes" aria-labelledby="modes-title">
+        <div className="section-heading"><div><p className="eyebrow">// NEXT UP</p><h2 id="modes-title">Choose your <span>protocol</span></h2></div><span className="coming-soon">MODE SELECT <b>·</b> COMING SOON</span></div>
+        <div className="mode-grid">
+          <article className="mode-card casual"><div className="card-icon">✳</div><div><p className="card-kicker">01 / PICK UP & PLAY</p><h3>Casual mode</h3><p>Easy to jump into. Hard to put down.</p></div><span className="card-arrow">↗</span><div className="card-line" /></article>
+          <article className="mode-card engineer"><div className="card-icon">⌘</div><div><p className="card-kicker">02 / FOR THE CURIOUS</p><h3>Engineer mode</h3><p>Arcade reflexes meet API know-how.</p></div><span className="card-arrow">↗</span><div className="card-line" /></article>
+        </div>
+      </section>
+
+      <footer><span>BUILT FOR THE HOLIDAY PARTY <b>✳</b></span><span>PACKET SENT <b>·</b> GOOD VIBES INCOMING</span></footer>
+    </main>
+  )
+}
+
+export default App

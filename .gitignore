@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.npm-cache/
+.go-cache/
+.go-tmp/
+*.tsbuildinfo
+dist/
+coverage/
+*.log
+*.test
+*.out
+vendor/
+.idea/
+.vscode/
+.DS_Store
