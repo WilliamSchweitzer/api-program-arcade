@@ -117,18 +117,18 @@ export function CasualGame({ onExit, player }: CasualGameProps) {
   const changeVolume = (event: ChangeEvent<HTMLInputElement>) => setAudioPreferences(audio.setVolume(Number(event.currentTarget.value)))
 
   return <section className="game-view" aria-labelledby="game-title">
-    <div className="game-heading"><div><p className="eyebrow">// CASUAL MODE · GATEWAY RUN</p><h1 id="game-title">Packet <span>Flight</span></h1></div><div className="game-actions"><div className="audio-controls"><button className="audio-toggle" type="button" onClick={toggleAudio} aria-pressed={audioPreferences.enabled} aria-label={audioPreferences.enabled ? 'Mute sound effects' : 'Enable sound effects'}><span aria-hidden="true">{audioPreferences.enabled ? '◖))' : '◖×'}</span><span>SFX {audioPreferences.enabled ? 'ON' : 'OFF'}</span></button><label className="volume-control"><span>VOLUME</span><input aria-label="Sound effect volume" type="range" min="0" max="1" step="0.05" value={audioPreferences.volume} disabled={!audioPreferences.enabled} onChange={changeVolume} /></label></div><button className="text-button" onClick={() => { stateRef.current = createInitialState(); effectsRef.current.reset(); onExit() }}>← Back to arcade</button></div></div>
+    <div className="game-heading"><div><p className="eyebrow">// CASUAL MODE · WINTER GATEWAY RUN</p><h1 id="game-title">Packet <span>Flight</span></h1></div><div className="game-actions"><div className="audio-controls"><button className="audio-toggle" type="button" onClick={toggleAudio} aria-pressed={audioPreferences.enabled} aria-label={audioPreferences.enabled ? 'Mute sound effects' : 'Enable sound effects'}><span aria-hidden="true">{audioPreferences.enabled ? '◖))' : '◖×'}</span><span>SFX {audioPreferences.enabled ? 'ON' : 'OFF'}</span></button><label className="volume-control"><span>VOLUME</span><input aria-label="Sound effect volume" type="range" min="0" max="1" step="0.05" value={audioPreferences.volume} disabled={!audioPreferences.enabled} onChange={changeVolume} /></label></div><button className="text-button" onClick={() => { stateRef.current = createInitialState(); effectsRef.current.reset(); onExit() }}>← Back to arcade</button></div></div>
     <div className="game-frame">
       <div className="game-hud"><span>REQUEST PACKET <i>● LIVE</i></span><span className="power-up-status" aria-live="polite">{powerUpLabel}</span><strong>SCORE <b key={scorePulse}>{score.toString().padStart(2, '0')}</b></strong></div>
       <canvas ref={canvasRef} className={`game-canvas ${status === 'playing' ? 'is-playing' : ''}`} aria-label="Casual mode game area: guide the request packet between API response code obstacles" onPointerDown={input} />
       {status !== 'playing' && <div className={`game-overlay ${status === 'ready' ? 'ready-overlay' : 'over-overlay'}`} key={status}>
-        <p className="eyebrow">{status === 'ready' ? '// READY TO CONNECT' : '// CONNECTION LOST'}</p>
-        <h2>{status === 'ready' ? 'Keep the request moving.' : 'Run complete.'}</h2>
-        <p>{status === 'ready' ? 'Tap, click, or press Space / ↑ to flap through the response codes.' : `Final score: ${score} · ${score} ${score === 1 ? 'gateway' : 'gateways'} passed.`}</p>
-        <button className="primary-button" onClick={begin}>{status === 'ready' ? 'Start run ↗' : 'Restart run ↻'}</button>
+        <p className="eyebrow">{status === 'ready' ? '// WINTER ROUTE READY' : '// CONNECTION LOST'}</p>
+        <h2>{status === 'ready' ? 'Deliver the holiday requests.' : 'Run complete.'}</h2>
+        <p>{status === 'ready' ? 'Tap, click, or press Space / ↑ to guide your API request through the response codes.' : `Final score: ${score} · ${score} ${score === 1 ? 'gateway' : 'gateways'} passed.`}</p>
+        <button className="primary-button" onClick={begin}>{status === 'ready' ? 'Start winter run ↗' : 'Run it back ↻'}</button>
       </div>}
     </div>
     {status === 'game-over' && scoreSubmission !== 'idle' && <p className="game-hint" role="status">{scoreSubmission === 'pending' ? 'SAVING SCORE…' : scoreSubmission === 'saved' ? 'SCORE SAVED TO LEADERBOARD' : 'SCORE COULD NOT BE SAVED · YOUR RUN IS STILL COMPLETE'}</p>}
-    <p className="game-hint">SPACE / ↑ · CLICK · TAP <span>PASS THE GATEWAY. KEEP THE REQUEST ALIVE.</span></p>
+    <p className="game-hint">SPACE / ↑ · CLICK · TAP <span>DELIVER THE REQUEST. KEEP THE API ONLINE.</span></p>
   </section>
 }
