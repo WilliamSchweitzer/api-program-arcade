@@ -48,12 +48,15 @@ The PostgreSQL container initializes a separate `APP_DB_USER` with table read/in
 | `MIGRATION_DATABASE_URL` | Goose migration connection string | `.env.example` local value |
 | `API_ADDR` | Backend listen address | `:8080` |
 | `VITE_API_TARGET` | Vite development proxy target | `http://backend:8080` |
+| `VITE_BASE_PATH` | Public path prefix for frontend assets and API requests | `/` |
 | `WEB_BIND_ADDRESS` | Host interface for the frontend port | `127.0.0.1` |
 | `WEB_PORT` | Host port for the frontend | `5173` |
 
 No additional runtime configuration is needed for leaderboards.
 
 The Compose file requires these values rather than falling back to known credentials. Do not use the example credentials outside local development. Do not commit `.env` files. For production, bind the frontend to loopback and terminate HTTPS at a host reverse proxy; do not expose the frontend port or backend port directly to the public internet. Configure the TLS proxy to overwrite `X-Real-IP` with the client address; the Nginx frontend forwards that value to the API rate limiter. Preserve this trust boundary by keeping the frontend listener private.
+
+To host the arcade below a path such as `/arcade/`, set `VITE_BASE_PATH=/arcade/` and pass the same path through the host reverse proxy while stripping that prefix upstream. The frontend then serves assets below `/arcade/` and sends API calls to `/arcade/api/`, which the proxy forwards to the app's private frontend container. Keep the Compose frontend bound to `127.0.0.1` on an unused host port.
 
 ## Health endpoints
 

@@ -1,5 +1,7 @@
 FROM node:26-alpine AS build
 WORKDIR /app
+ARG VITE_BASE_PATH=/
+ENV VITE_BASE_PATH=$VITE_BASE_PATH
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/ ./

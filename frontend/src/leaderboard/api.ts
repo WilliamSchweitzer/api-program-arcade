@@ -20,6 +20,7 @@ export interface Leaderboard {
 }
 
 const PLAYER_STORAGE_KEY = 'api-program-arcade-player'
+const API_BASE = `${import.meta.env.BASE_URL}api`
 
 function apiError(response: Response): Error {
   return new Error(`Request failed (${response.status})`)
@@ -48,7 +49,7 @@ export function clearSavedPlayer(): void {
 }
 
 export async function createPlayer(displayName: string): Promise<PlayerSession> {
-  const response = await fetch('/api/players', {
+  const response = await fetch(`${API_BASE}/players`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ displayName }),
@@ -61,7 +62,7 @@ export async function createPlayer(displayName: string): Promise<PlayerSession> 
 }
 
 export async function importPlayer(token: string): Promise<PlayerSession> {
-  const response = await fetch('/api/players/me', { headers: { Authorization: `Bearer ${token}` } })
+  const response = await fetch(`${API_BASE}/players/me`, { headers: { Authorization: `Bearer ${token}` } })
   if (!response.ok) throw apiError(response)
   const profile = await response.json() as { playerId: string; displayName: string }
   if (!profile.playerId || !profile.displayName) throw new Error('The server returned an invalid player profile.')
@@ -71,13 +72,13 @@ export async function importPlayer(token: string): Promise<PlayerSession> {
 }
 
 export async function fetchLeaderboard(gameMode: GameMode): Promise<Leaderboard> {
-  const response = await fetch(`/api/leaderboards/${gameMode}?limit=50`)
+  const response = await fetch(`${API_BASE}/leaderboards/${gameMode}?limit=50`)
   if (!response.ok) throw apiError(response)
   return await response.json() as Leaderboard
 }
 
 export async function submitScore(player: PlayerSession, gameMode: GameMode, score: number, submissionId: string): Promise<void> {
-  const response = await fetch('/api/scores', {
+  const response = await fetch(`${API_BASE}/scores`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${player.token}` },
     body: JSON.stringify({ gameMode, score, submissionId }),
